@@ -1807,8 +1807,10 @@ def main_credits():
     if step_summary:
         with open(step_summary, "a", encoding="utf-8") as stream:
             stream.write("```text\n" + summary.replace("```", "~~~") + "\n```\n")
-    send_notify("WorkBuddy 签到与积分变化报告", summary)
-    return 0 if all(report["ok"] for report in reports) else 1
+    failed = [str(report["account_index"]) for report in reports if not report.get("ok", False)]
+    if failed:
+        send_notify("⚠️ WorkBuddy 积分模式失败：账号 %s" % ", ".join(failed), summary)
+    return 0 if not failed else 1
 
 
 def main():
@@ -1858,10 +1860,9 @@ def main():
             msgs_part, sm = run_account_safely(i + 1, acc, do_desktop)
             all_msgs.extend(msgs_part)
             summaries.append(sm)
-    # 推送摘要（完整日志见青龙日志/控制台）
-    send_notify("🌱 WorkBuddy 签到报告", build_summary(summaries))
     failed = [str(sm["idx"]) for sm in summaries if sm.get("error")]
     if failed:
+        send_notify("⚠️ WorkBuddy 签到失败：账号 %s" % ", ".join(failed), build_summary(summaries))
         print("::error::WorkBuddy account(s) failed: %s; see job logs" % ", ".join(failed), flush=True)
         sys.exit(1)
 
