@@ -8,15 +8,25 @@
     app located via activation.record. Read-only: it never modifies the client
     login state and never sends network requests. Works in Windows Sandbox.
 
+    Tolerates layout changes between WorkBuddy versions: probe several auth-file
+    locations and several token field containers, and report every path tried.
+
 .PARAMETER Phone
     Phone number of the currently signed-in WorkBuddy account.
-    Prompts interactively when omitted.
+    Prompts interactively when omitted (not needed with -Doctor).
 
 .PARAMETER WorkbuddyExe
     Full path to WorkBuddy.exe (launcher) or WorkBuddy-app.exe. Optional.
 
 .PARAMETER OutFile
     Optional. Write the result to this file (useful with Sandbox shared folders).
+
+.PARAMETER AuthFile
+    Optional. Explicit path to workbuddy-desktop.info. Takes priority over auto detection.
+
+.PARAMETER Doctor
+    Print diagnostics only: auth-file candidates, field names, token kinds,
+    Electron app candidates. Never prints token values or decrypts anything.
 
 .EXAMPLE
     .\extract-token.ps1
@@ -26,12 +36,17 @@
 
 .EXAMPLE
     .\extract-token.ps1 -WorkbuddyExe "D:\WorkBuddy\WorkBuddy.exe"
+
+.EXAMPLE
+    .\extract-token.ps1 -Doctor
 #>
 [CmdletBinding()]
 param(
     [string]$Phone,
     [string]$WorkbuddyExe,
-    [string]$OutFile
+    [string]$OutFile,
+    [string]$AuthFile,
+    [switch]$Doctor
 )
 
 $ErrorActionPreference = "Stop"
@@ -40,44 +55,94 @@ function Fail([string]$message) {
     throw $message
 }
 
-# 1. Phone number
-if ($Phone) {
-    $Phone = $Phone.Trim()
-} else {
-    $Phone = (Read-Host "Enter the WorkBuddy account phone number").Trim()
-}
-if ($Phone -notmatch '^\+?[0-9]{5,20}$') {
-    Fail "Invalid phone number format."
+# 1. Phone number (diagnostics mode does not need one)
+if (-not $Doctor) {
+    if ($Phone) {
+        $Phone = $Phone.Trim()
+    } else {
+        $Phone = (Read-Host "Enter the WorkBuddy account phone number").Trim()
+    }
+    if ($Phone -notmatch '^\+?[0-9]{5,20}$') {
+        Fail "Invalid phone number format."
+    }
 }
 
-# 2. Auth file
-$authPath = Join-Path $env:LOCALAPPDATA "CodeBuddyExtension\Data\Public\auth\workbuddy-desktop.info"
-Write-Host "Auth file: $authPath" -ForegroundColor DarkGray
-if (-not (Test-Path -LiteralPath $authPath)) {
-    Fail "Auth file not found. Sign in to WorkBuddy desktop first."
+# 2. Auth file: probe every known location, honour -AuthFile
+$authCandidates = @()
+if ($AuthFile) { $authCandidates += $AuthFile }
+$authCandidates += @(
+    (Join-Path $env:USERPROFILE ".workbuddy\auth\workbuddy-desktop.info"),
+    (Join-Path $env:LOCALAPPDATA "CodeBuddyExtension\Data\Public\auth\workbuddy-desktop.info"),
+    (Join-Path $env:APPDATA "WorkBuddy\auth\workbuddy-desktop.info")
+)
+$existing = @($authCandidates | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -Unique)
+if ($existing.Count -eq 0) {
+    $tried = ($authCandidates -join "`n    ")
+    if ($Doctor) {
+        Write-Host "Auth file not found. Tried:`n    $tried"
+        return
+    }
+    Fail "Auth file not found. Tried:`n    $tried`nSign in to WorkBuddy desktop first, or pass -AuthFile."
 }
+$authPath = $existing[0]
+Write-Host "Auth file: $authPath" -ForegroundColor DarkGray
 try {
     $data = Get-Content -LiteralPath $authPath -Raw -Encoding UTF8 | ConvertFrom-Json
 } catch {
     Fail "Auth file is not valid JSON: $($_.Exception.Message)"
 }
 
-$atRaw = $data.accessToken
-if (-not $atRaw) { $atRaw = $data.auth.accessToken }
-$rtRaw = $data.refreshToken
-if (-not $rtRaw) { $rtRaw = $data.auth.refreshToken }
-if ($null -eq $atRaw) { Fail "Auth file is missing accessToken." }
-if ($null -eq $rtRaw) { Fail "Auth file is missing refreshToken." }
-
-# 3. Determine if decryption is needed
-function Is-Encrypted($v) {
-    return ($v -isnot [string] -and $null -ne $v -and $v.'$wbEncrypted' -eq 1)
+# 3. Locate token fields across all known containers
+function Find-Field([object]$root, [string]$name) {
+    if ($null -eq $root) { return $null }
+    $containers = @($root)
+    $authProp = $root.PSObject.Properties['auth']
+    if ($authProp -and $authProp.Value) { $containers += $authProp.Value }
+    foreach ($key in @('accounts', 'allAccounts')) {
+        $p = $root.PSObject.Properties[$key]
+        if ($p -and $p.Value -is [array] -and $p.Value.Count -gt 0) { $containers += $p.Value[0] }
+    }
+    foreach ($c in $containers) {
+        if ($null -eq $c) { continue }
+        $p = $c.PSObject.Properties[$name]
+        if ($p -and $null -ne $p.Value -and "$($p.Value)" -ne "") { return $p.Value }
+    }
+    return $null
 }
-$atEncrypted = Is-Encrypted $atRaw
-$rtEncrypted = Is-Encrypted $rtRaw
+
+$atRaw = Find-Field $data 'accessToken'
+$rtRaw = Find-Field $data 'refreshToken'
+
+$topFields = ($data.PSObject.Properties.Name -join ', ')
+$authFields = if ($data.auth) { ($data.auth.PSObject.Properties.Name -join ', ') } else { '(none)' }
+if ($null -eq $atRaw -or $null -eq $rtRaw) {
+    if ($Doctor) {
+        Write-Host "Token fields missing. Top-level: $topFields ; auth: $authFields"
+        return
+    }
+    Fail "Auth file found but accessToken/refreshToken missing. Top-level: $topFields ; auth: $authFields"
+}
+
+# 4. Classify token representation
+function Get-TokenKind($v) {
+    if ($null -eq $v) { return 'missing' }
+    if ($v -is [string]) { return 'plain' }
+    if ($v.PSObject.Properties['$wbEncrypted'] -and "$($v.'$wbEncrypted')" -eq '1' -and $v.PSObject.Properties['envelope']) {
+        return 'encrypted'
+    }
+    return 'unknown'
+}
+$atKind = Get-TokenKind $atRaw
+$rtKind = Get-TokenKind $rtRaw
+$atEncrypted = ($atKind -eq 'encrypted')
+$rtEncrypted = ($rtKind -eq 'encrypted')
 $needDecrypt = $atEncrypted -or $rtEncrypted
 
-# 4. Helper JS (structure only; prints one JSON line prefixed with WB_RESULT:)
+if (($atKind -eq 'unknown' -or $rtKind -eq 'unknown') -and -not $Doctor) {
+    Fail "Unrecognized credential format (AT=$atKind, RT=$rtKind). Run with -Doctor to inspect the auth file, or -AuthFile to point at the right one."
+}
+
+# 5. Helper JS (structure only; prints one JSON line prefixed with WB_RESULT:)
 $helperJs = @'
 'use strict';
 const crypto = require('crypto');
@@ -145,7 +210,7 @@ process.stdin.on('end', () => {
 });
 '@
 
-# 5. Locate the real Electron app
+# 6. Locate the real Electron app across every known install location
 function Find-AppExe([string]$override) {
     if ($override) {
         $p = [IO.Path]::GetFullPath($override)
@@ -154,6 +219,22 @@ function Find-AppExe([string]$override) {
     $launcher = Join-Path $env:LOCALAPPDATA "Programs\WorkBuddy\WorkBuddy.exe"
     $roots = @()
     if (Test-Path -LiteralPath $launcher -PathType Leaf) { $roots += (Split-Path -Path $launcher -Parent) }
+    foreach ($pf in @($env:PROGRAMFILES, ${env:PROGRAMFILES(X86)}, $env:LOCALAPPDATA)) {
+        if (-not $pf) { continue }
+        $cand = Join-Path $pf "WorkBuddy"
+        if (Test-Path -LiteralPath $cand -PathType Container) { $roots += $cand }
+    }
+    $uninstallKeys = @(
+        'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*',
+        'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*',
+        'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*'
+    )
+    foreach ($hive in $uninstallKeys) {
+        Get-ItemProperty $hive -ErrorAction SilentlyContinue |
+            Where-Object { $_.DisplayName -like '*WorkBuddy*' -and $_.InstallLocation } |
+            ForEach-Object { $roots += $_.InstallLocation }
+    }
+    $roots = @($roots | Where-Object { $_ } | Select-Object -Unique)
 
     $candidates = @()
     foreach ($root in $roots) {
@@ -177,9 +258,25 @@ function Find-AppExe([string]$override) {
                 $candidates += (Join-Path $d.FullName "WorkBuddy-app.exe")
             }
         }
+        $candidates += (Join-Path $root "WorkBuddy-app.exe")
     }
     $candidates += $launcher
-    return @($candidates | Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -Unique)
+    return @($candidates | Where-Object { $_ -and (Test-Path -LiteralPath $_ -PathType Leaf) } | Select-Object -Unique)
+}
+
+# 7. Doctor mode: diagnostics only, no token values and no decryption
+if ($Doctor) {
+    Write-Host "==== WorkBuddy token doctor ===="
+    Write-Host "Auth file: $authPath"
+    Write-Host "Top-level fields: $topFields"
+    Write-Host "auth fields: $authFields"
+    Write-Host "AT kind: $atKind"
+    Write-Host "RT kind: $rtKind"
+    $exeList = @(Find-AppExe $WorkbuddyExe)
+    Write-Host "Electron app candidates: $($exeList.Count)"
+    $exeList | ForEach-Object { Write-Host "    $_" }
+    Write-Host "==== end doctor (no token values printed) ===="
+    return
 }
 
 $atValue = if ($atEncrypted) { $null } else { [string]$atRaw }
@@ -192,7 +289,6 @@ if ($needDecrypt) {
         Fail "WorkBuddy Electron app not found. Use -WorkbuddyExe to specify its path."
     }
 
-    $payload = @{ version = 1; operation = 'decrypt' } | ConvertTo-Json -Compress
     $encoded = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($helperJs))
     $req = @{
         at = if ($atEncrypted) { $atRaw } else { $null }
@@ -255,11 +351,20 @@ if ($needDecrypt) {
         }
     }
     if (-not $done) {
-        Fail "Decryption failed: $lastReason. Use -WorkbuddyExe to point at the correct client."
+        $reasonText = switch ($lastReason) {
+            'RUNTIME'       { "the WorkBuddy build does not expose the native decryption interface (electron_browser_workbuddy_storage.loggerGet)" }
+            'RUNTIME_ERROR' { "the WorkBuddy app could not be started as a Node runtime" }
+            'TIMEOUT'       { "the WorkBuddy app did not respond within 30s" }
+            'KEYID'         { "the stored key no longer matches the credential (sign out and back in inside WorkBuddy)" }
+            'SUITE'         { "the credential encryption suite is not supported by this script" }
+            'FORMAT'        { "the credential envelope format is not recognized" }
+            default         { $lastReason }
+        }
+        Fail ("Decryption failed: $reasonText. Tried: " + ($appExes -join ', ') + ". Use -WorkbuddyExe to point at a compatible client (for example 5.6.x).")
     }
 }
 
-# 6. Normalize and validate
+# 8. Normalize and validate
 foreach ($pair in @(@("AT", $atValue), @("RT", $rtValue))) {
     $name = $pair[0]
     $v = [string]$pair[1]
@@ -272,12 +377,12 @@ foreach ($pair in @(@("AT", $atValue), @("RT", $rtValue))) {
         } catch { break }
     }
     if (-not $v -or $v -cnotmatch '^[A-Za-z0-9._~+/-]+=*$') {
-        Fail "$name is empty or malformed."
+        Fail "$name is empty or malformed. Run with -Doctor to inspect the auth file."
     }
     if ($name -eq "AT") { $atValue = $v } else { $rtValue = $v }
 }
 
-# 7. Output
+# 9. Output
 $text = "{0}:{1}:{2}" -f $Phone, $atValue, $rtValue
 Write-Output $text
 

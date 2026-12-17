@@ -40,7 +40,7 @@ else
     echo "[entrypoint] No token state yet; bootstrapping from WORKBUDDY_REFRESH_TOKEN."
 fi
 
-python "$APP_DIR/daily.py" --no-desktop "$@"
+python "$APP_DIR/daily.py" --credit-only --no-desktop "$@"
 code=$?
 
 if ! persist_state; then

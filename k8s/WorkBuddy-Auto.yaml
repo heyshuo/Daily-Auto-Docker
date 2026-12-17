@@ -1,18 +1,27 @@
 apiVersion: v1
+kind: Namespace
+metadata:
+  name: workbuddy
+
+---
+apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
   name: workbuddy-state
+  namespace: workbuddy
 spec:
   accessModes:
     - ReadWriteOnce
   resources:
     requests:
       storage: 10Mi
+
 ---
 apiVersion: batch/v1
 kind: CronJob
 metadata:
   name: workbuddy-daily
+  namespace: workbuddy
 spec:
   timeZone: Asia/Shanghai
   schedule: "0 7,12 * * *"
@@ -28,8 +37,6 @@ spec:
           restartPolicy: OnFailure
           securityContext:
             fsGroup: 1000
-          imagePullSecrets:
-            - name: workbuddy-ghcr
           containers:
             - name: daily
               image: ghcr.io/heyshuo/daily-auto-docker:latest
@@ -58,11 +65,13 @@ spec:
             - name: state
               persistentVolumeClaim:
                 claimName: workbuddy-state
+
 ---
 apiVersion: batch/v1
 kind: CronJob
 metadata:
   name: workbuddy-night
+  namespace: workbuddy
 spec:
   timeZone: Asia/Shanghai
   schedule: "30 23 * * *"
@@ -78,8 +87,6 @@ spec:
           restartPolicy: OnFailure
           securityContext:
             fsGroup: 1000
-          imagePullSecrets:
-            - name: workbuddy-ghcr
           containers:
             - name: daily
               image: ghcr.io/heyshuo/daily-auto-docker:latest
