@@ -55,6 +55,8 @@ Use this template → Create a new repository
 
 > 💡 **快捷配置：** 如果觉得下方手动配置命令较繁琐，可以直接下载 [Daily-Auto CLI（Release）](https://github.com/gdemoni/Daily-Auto/releases/tag/v0.1.0-beta.1)，macOS 双击 `Daily-Auto.command`，Windows 双击 `Daily-Auto.cmd`，选择对应平台及输出用途，按提示完成本机配置或授权，即可获取对应的 Token 或 JSON 配置。部分平台仍需相应运行时，macOS 首次运行可能需要确认文件权限。
 
+> ⚠️ **重要提示：Windows 用户须以管理员身份运行 PowerShell。** 请在自己的 Windows 电脑上，先通过「开始」菜单搜索 PowerShell，右键选择「以管理员身份运行」，确认窗口标题包含「管理员」，再粘贴并执行下方对应平台的 Windows 手动配置命令。请仅运行已确认可信的脚本。
+
 展开所需平台，按步骤操作即可。真实凭证仅放入自己的私有运行仓库，不要公开。
 
 <details>
