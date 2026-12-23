@@ -19,13 +19,13 @@
 
 ## 支持的应用
 
-| 平台 | 状态 | 支持功能 | 免费额度与活动福利 |
-| --- | :---: | --- | --- |
-| WorkBuddy | ✅ 已支持 | 每日自动签到、成长中心任务自动完成（旅行、盲盒、任务领奖）、奖励领取、积分统计、多账号 | 体验版每月基础 **500 积分**，另有每日签到奖励及成长中心任务奖励；具体数额以客户端为准。[额度说明](https://www.workbuddy.cn/pricing/) |
-| Qoder CN | ✅ 已支持 | 每日自动签到领取 **100 Credits**、多账号、凭证续期 | 每日 **100 通用积分（Credits）**，北京时间 10:00 刷新，奖励有效期 30 天。2026 年 11 月 19 日起免费体验版不再参与，符合资格的试用、付费或会员卡用户可领取。[活动规则](https://docs.qoder.cn/zh/events/100credits)<br>🎁 额外活动福利：**10 元超市卡、18 元外卖免费券**，按活动要求完成累计 3 天与 Qoder 对话、创建自动化任务等即可参与领取（需手动完成，暂未纳入自动化；以活动页面为准）。 |
-| TRAE CN | ✅ 已支持 | 每日自动签到、多账号、凭证续期 | 据官方社区支持说明，免费用户每日 **100 积分**，付费用户 200 积分，有效期 31 个自然日；以客户端为准。[规则说明](https://forum.trae.cn/t/topic/610867) · [活动入口](https://www.trae.cn/events/code-fission) |
-| 华为云码道 | ✅ 已支持 | 每日自动签到领取积分、多账号、长期 AK/SK 鉴权 | 体验/轻享版每日 **50 积分**，畅享/优享版 100 积分，尊享版 150 积分；当日有效，当前活动至 2026 年 12 月 31 日。[活动规则](https://support.huaweicloud.com/offers-codeartsagent/codeartsagent_offers_0004.html) |
-|  |  |  |  |
+| 平台 | 状态 | 支持功能 | 免费额度与活动福利 | 快速部署 |
+| --- | :---: | --- | --- | --- |
+| WorkBuddy | ✅ 已支持 | 每日自动签到、成长中心任务自动完成（旅行、盲盒、任务领奖）、奖励领取、积分统计、多账号 | 体验版每月基础 **500 积分**，另有每日签到奖励及成长中心任务奖励；具体数额以客户端为准。[额度说明](https://www.workbuddy.cn/pricing/) | [部署教程](#workbuddy-快速部署) |
+| Qoder CN | ✅ 已支持 | 每日自动签到领取 **100 Credits**、多账号、凭证续期 | 每日 **100 通用积分（Credits）**，北京时间 10:00 刷新，奖励有效期 30 天。2026 年 11 月 19 日起免费体验版不再参与，符合资格的试用、付费或会员卡用户可领取。[活动规则](https://docs.qoder.cn/zh/events/100credits)<br>🎁 额外活动福利：**10 元超市卡、18 元外卖免费券**，按活动要求完成累计 3 天与 Qoder 对话、创建自动化任务等即可参与领取（需手动完成，暂未纳入自动化；以活动页面为准）。 | [部署教程](#qoder-cn-快速部署) |
+| TRAE CN | ✅ 已支持 | 每日自动签到、多账号、凭证续期 | 据官方社区支持说明，免费用户每日 **100 积分**，付费用户 200 积分，有效期 31 个自然日；以客户端为准。[规则说明](https://forum.trae.cn/t/topic/610867) · [活动入口](https://www.trae.cn/events/code-fission) | [部署教程](#trae-cn-快速部署) |
+| 华为云码道 | ✅ 已支持 | 每日自动签到领取积分、多账号、长期 AK/SK 鉴权 | 体验/轻享版每日 **50 积分**，畅享/优享版 100 积分，尊享版 150 积分；当日有效，当前活动至 2026 年 12 月 31 日。[活动规则](https://support.huaweicloud.com/offers-codeartsagent/codeartsagent_offers_0004.html) | [部署教程](#华为云码道-快速部署) |
+|  |  |  |  | |
 
 > 规则更新于 2026-12-11，奖励与参与资格以对应平台最新活动为准。各平台配置教程见下方「快速部署」。
 
@@ -35,8 +35,6 @@
 
 ## 🚀 快速部署
 
-<details>
-<summary><strong>📖 快速部署教程（点击展开）</strong></summary>
 
 ### 1. 用模板创建自己的仓库
 
@@ -58,6 +56,8 @@ Use this template → Create a new repository
 > ⚠️ **重要提示：Windows 用户须以管理员身份运行 PowerShell。** 请在自己的 Windows 电脑上，先通过「开始」菜单搜索 PowerShell，右键选择「以管理员身份运行」，确认窗口标题包含「管理员」，再粘贴并执行下方对应平台的 Windows 手动配置命令。请仅运行已确认可信的脚本。
 
 展开所需平台，按步骤操作即可。真实凭证仅放入自己的私有运行仓库，不要公开。
+
+#### WorkBuddy 快速部署
 
 <details>
 <summary>🌱 WorkBuddy（点击展开）</summary>
@@ -758,6 +758,8 @@ process.stdin.on('end', () => {
 
 </details>
 
+#### Qoder CN 快速部署
+
 <details>
 <summary>🟠 Qoder CN（点击展开）</summary>
 
@@ -882,6 +884,8 @@ if ($mode -eq "1") {
 **后续维护：** 选择 `2` 生成 JSON，暂停工作流后按手机号合并到 `qoder_refresh_tokens.json`；更新账号时删除旧 `expires`（如有），再恢复运行。
 
 </details>
+
+#### TRAE CN 快速部署
 
 <details>
 <summary>🔵 TRAE CN（点击展开）</summary>
@@ -1250,6 +1254,8 @@ if __name__ == "__main__":
 
 </details>
 
+#### 华为云码道 快速部署
+
 <details>
 <summary>☁️ 华为云码道（点击展开）</summary>
 
@@ -1323,7 +1329,6 @@ Settings
 
 确认默认分支包含对应定时工作流后，后续将按计划自动运行，无需保持电脑开机；凭证失效时再重新配置 Token。
 
-</details>
 
 ## 运行计划
 
@@ -1389,6 +1394,14 @@ Daily-Auto/
 不需要。配置好 GitHub Actions 后，由云端定时执行。凭证失效或平台接口更新时可能需要重新配置。
 
 </details>
+
+## 版本适配更新记录
+
+用于记录 Daily-Auto 版本对 WorkBuddy、TRAE CN 和 Qoder CN 各版本的适配情况。
+
+| Daily-Auto 版本 | WorkBuddy 版本 | TRAE CN 版本 | Qoder CN 版本 |
+| --- | --- | --- | --- |
+| 待确认 | 待确认 | 待确认 | 待确认 |
 
 ## 欢迎贡献
 

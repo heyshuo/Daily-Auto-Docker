@@ -179,11 +179,8 @@ INFO_BACKUP = os.path.join(os.path.expanduser("~"), "AppData", "Local", "CodeBud
 # ---------- 账号 ----------
 # ---------- Token 自动续期（内联实现，无需外部文件） ----------
 REFRESH_URL = "https://copilot.tencent.com/v2/plugin/auth/token/refresh"
-# 本地跑脚本时状态文件放在仓库根目录；容器里用 WB_STATE_DIR 指到 /data。
-# 不能再用 parents[2]：容器把 daily.py 拷到 /app，那里没有第三级父目录。
-STATE_DIR = os.environ.get("WB_STATE_DIR") or str(Path(__file__).resolve().parents[2])
-REFRESH_STORE = os.path.join(STATE_DIR, "wb_refresh_tokens.json")
-TOKEN_FILE = os.path.join(STATE_DIR, "WORKBUDDY_ACCESS_TOKEN.txt")
+REFRESH_STORE = os.path.join(str(Path(__file__).resolve().parents[2]), "wb_refresh_tokens.json")
+TOKEN_FILE = os.path.join(str(Path(__file__).resolve().parents[2]), "WORKBUDDY_ACCESS_TOKEN.txt")
 
 
 
@@ -1807,10 +1804,8 @@ def main_credits():
     if step_summary:
         with open(step_summary, "a", encoding="utf-8") as stream:
             stream.write("```text\n" + summary.replace("```", "~~~") + "\n```\n")
-    failed = [str(report["account_index"]) for report in reports if not report.get("ok", False)]
-    if failed:
-        send_notify("⚠️ WorkBuddy 积分模式失败：账号 %s" % ", ".join(failed), summary)
-    return 0 if not failed else 1
+    send_notify("WorkBuddy 签到与积分变化报告", summary)
+    return 0 if all(report["ok"] for report in reports) else 1
 
 
 def main():
@@ -1860,9 +1855,10 @@ def main():
             msgs_part, sm = run_account_safely(i + 1, acc, do_desktop)
             all_msgs.extend(msgs_part)
             summaries.append(sm)
+    # 推送摘要（完整日志见青龙日志/控制台）
+    send_notify("🌱 WorkBuddy 签到报告", build_summary(summaries))
     failed = [str(sm["idx"]) for sm in summaries if sm.get("error")]
     if failed:
-        send_notify("⚠️ WorkBuddy 签到失败：账号 %s" % ", ".join(failed), build_summary(summaries))
         print("::error::WorkBuddy account(s) failed: %s; see job logs" % ", ".join(failed), flush=True)
         sys.exit(1)
 

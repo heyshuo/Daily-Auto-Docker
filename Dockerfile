@@ -17,8 +17,9 @@ WORKDIR /app
 COPY platforms/workbuddy/requirements.txt /app/requirements.txt
 RUN pip install --no-cache-dir -r /app/requirements.txt
 
-# daily.py 依赖同目录的 credit_runtime，两个一起拷进 /app，entrypoint 路径不变
-COPY platforms/workbuddy/daily.py platforms/workbuddy/credit_runtime.py /app/
+# 保留 platforms/workbuddy/ 层级：daily.py 用 parents[2] 定位状态文件，
+# 在 /app/platforms/workbuddy/daily.py 下正好指向 /app（可写，由 entrypoint 同步到 /data）。
+COPY platforms/workbuddy/daily.py platforms/workbuddy/credit_runtime.py /app/platforms/workbuddy/
 COPY docker-entrypoint.sh /app/docker-entrypoint.sh
 RUN chmod +x /app/docker-entrypoint.sh
 
